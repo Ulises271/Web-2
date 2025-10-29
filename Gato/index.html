@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Juego de Gato</title>
+
+<style>
+  :root{
+    --bg:#0b1220;        /* fondo general */
+    --panel:#151b2a;     /* paneles */
+    --line:#2a3346;      /* líneas/bordes */
+    --text:#e5e7eb;      /* texto principal */
+    --muted:#aab3c2;     /* texto secundario */
+    --x:#60a5fa;         /* azul X */
+    --o:#f87171;         /* rojo O */
+    --win:#22c55e;       /* verde victoria */
+    --btn:#22d3ee;       /* cian botón */
+    --btn-dark:#17b8d3;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:16px;
+    background: var(--bg);
+    color:var(--text);
+    font-family: system-ui,-apple-system,"Segoe UI",Roboto,Arial,Helvetica;
+    padding:16px;
+  }
+
+  h1{
+    margin:0;
+    font-size:1.6rem;
+    font-weight:800;
+    color:var(--text);
+  }
+
+  /* Estado (simple) */
+  #status{
+    min-height:32px;
+    padding:8px 12px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background: var(--panel);
+    color: var(--muted);
+    font-weight:700;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* Tablero (simple) */
+  #board{
+    display:grid;
+    grid-template-columns: repeat(3, 100px);
+    grid-template-rows: repeat(3, 100px);
+    gap:6px;
+    padding:6px;
+    background: var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+  }
+
+  .cell{
+    width:100px; height:100px;
+    background:#0e1526;
+    border:1px solid var(--line);
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:3rem;
+    font-weight:900;
+    cursor:pointer;
+    user-select:none;
+  }
+  .cell:hover{ background:#111a2d; }
+
+  .cell.x{ color:var(--x); }
+  .cell.o{ color:var(--o); }
+
+  .cell.win{
+    border-color: var(--win);
+    box-shadow: inset 0 0 0 2px rgba(34,197,94,.25);
+  }
+
+  /* Botón (simple) */
+  #restartButton{
+    margin-top:4px;
+    padding:10px 16px;
+    font-size:1rem;
+    font-weight:800;
+    color:#0b1220;
+    background: var(--btn);
+    border: none;
+    border-radius:10px;
+    cursor:pointer;
+  }
+  #restartButton:hover{ background: var(--btn-dark); }
+</style>
+</head>
+<body>
+
+  <h1>Juego de Gato</h1>
+
+  <div id="status">Turno del jugador X</div>
+
+  <div id="board">
+    <div class="cell" data-index="0"></div>
+    <div class="cell" data-index="1"></div>
+    <div class="cell" data-index="2"></div>
+    <div class="cell" data-index="3"></div>
+    <div class="cell" data-index="4"></div>
+    <div class="cell" data-index="5"></div>
+    <div class="cell" data-index="6"></div>
+    <div class="cell" data-index="7"></div>
+    <div class="cell" data-index="8"></div>
+  </div>
+
+  <button id="restartButton">Reiniciar Juego</button>
+
+<script>
+  // Referencias
+  const $status = document.getElementById('status');
+  const $board  = document.getElementById('board');
+  const $btn    = document.getElementById('restartButton');
+  const $cells  = document.querySelectorAll('.cell');
+
+  // Estado
+  let activo = true;
+  let turno  = 'X';
+  let estado = Array(9).fill('');
+
+  // Combinaciones ganadoras
+  const LINEAS = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  // Helpers
+  const setMensaje = (t) => $status.textContent = t;
+  const vacia = (i) => estado[i] === '';
+  const pintar = (i) => {
+    const c = $cells[i];
+    c.textContent = estado[i];
+    c.classList.toggle('x', estado[i] === 'X');
+    c.classList.toggle('o', estado[i] === 'O');
+  };
+
+  function cambiarTurno(){
+    turno = (turno === 'X') ? 'O' : 'X';
+    setMensaje(`Turno del jugador ${turno}`);
+  }
+
+  function evaluar(){
+    for(const linea of LINEAS){
+      const [a,b,c] = linea;
+      const va = estado[a], vb = estado[b], vc = estado[c];
+      if(!va || !vb || !vc) continue;
+      if(va === vb && vb === vc){
+        linea.forEach(i => $cells[i].classList.add('win'));
+        setMensaje(`El jugador ${turno} ha ganado`);
+        activo = false;
+        return;
+      }
+    }
+    if(!estado.includes('')){
+      setMensaje('Empate');
+      activo = false;
+    }
+  }
+
+  function reiniciar(){
+    activo = true;
+    turno = 'X';
+    estado = Array(9).fill('');
+    setMensaje(`Turno del jugador ${turno}`);
+    $cells.forEach(c => {
+      c.textContent = '';
+      c.classList.remove('x','o','win');
+    });
+  }
+
+  // Delegación de eventos para mantener el HTML igual de simple
+  $board.addEventListener('click', (e) => {
+    const celda = e.target.closest('.cell');
+    if(!celda || !activo) return;
+
+    const i = Number(celda.dataset.index);
+    if(!vacia(i)) return;
+
+    estado[i] = turno;
+    pintar(i);
+    evaluar();
+    if(activo) cambiarTurno();
+  });
+
+  $btn.addEventListener('click', reiniciar);
+</script>
+</body>
+</html>
